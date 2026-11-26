@@ -229,6 +229,11 @@ def build_avtrack(cfg, training=True):
     else:
         backbone.finetune_track(cfg=cfg, patch_start_index=patch_start_index)
 
+    # MODIFICADO: passa para o backbone o modo do gate e o limiar beta escolhidos na configuração
+    backbone.gate_modo = cfg.MODEL.BACKBONE.GATE_MODO
+    backbone.gate_beta = cfg.MODEL.BACKBONE.GATE_BETA
+    backbone.gate_blocos_fixos = list(cfg.MODEL.BACKBONE.GATE_BLOCOS_FIXOS)
+
     box_head = build_box_head(cfg, hidden_dim)
 
     model = AVTrack(
