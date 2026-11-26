@@ -675,6 +675,11 @@ class VisionTransformer(nn.Module):
             return tuple(zip(outputs, prefix_tokens))
         return tuple(outputs)
 
+    # MODIFICADO: valores padrão do gate (o build_avtrack troca pelos valores da configuração)
+    gate_modo = 'aprendido'
+    gate_beta = 0.5
+    gate_blocos_fixos = []
+
     def forward_features(self, z, x, is_distill):
         x = self.patch_embed(x)
         z = self.patch_embed(z)
@@ -686,20 +691,36 @@ class VisionTransformer(nn.Module):
 
         x = self.pos_drop(x)
         probs_active = []
+        # MODIFICADO: guarda os índices dos blocos que rodaram neste frame (usado para contar blocos ativos)
+        self.blocos_rodados = []
 
         for i, blk in enumerate(self.blocks):
             if i > 1 and not is_distill:
+                # Activation Module: probabilidade p_i de rodar o bloco i, calculada a partir da saída do bloco anterior
                 prob_active = (blk.active_score_module(x[:, :, 0].clone())).sigmoid_()
-                idx, _ = torch.where(prob_active > 0.5)
-                if len(idx) > 0:
-                    if self.training:
-                        x[idx] = blk(x[idx])
-                    # block_list.append(x[idx])
-                    else:
-                        x = blk(x)
                 probs_active.append(prob_active)
+
+                if self.training:
+                    # treino: igual ao original (cada imagem do batch decide sozinha, com limiar 0.5)
+                    idx, _ = torch.where(prob_active > 0.5)
+                    if len(idx) > 0:
+                        x[idx] = blk(x[idx])
+                else:
+                    # MODIFICADO: no teste a decisão depende do modo do gate escolhido na configuração
+                    if self.gate_modo == 'desligado':
+                        rodar = True                                  # E1: todos os blocos rodam
+                    elif self.gate_modo == 'fixo':
+                        rodar = i in self.gate_blocos_fixos           # E3: sempre os mesmos blocos
+                    else:
+                        rodar = prob_active.max().item() > self.gate_beta  # original (beta = 0.5) e E2
+                    if rodar:
+                        x = blk(x)
+                        self.blocos_rodados.append(i)
+                    # se não rodar, x passa direto para o próximo bloco (o bloco é pulado)
             else:
+                # os 2 primeiros blocos (0 e 1) sempre rodam, não têm gate
                 x = blk(x)
+                self.blocos_rodados.append(i)
 
         lens_z = self.pos_embed_z.shape[1]
         lens_x = self.pos_embed_x.shape[1]
