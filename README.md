@@ -1,3 +1,98 @@
+# AVTrack — fork para o Trabalho Final (Aprendizado de Máquina Profundo, UFSM)
+
+Fork de [wuyou3474/AVTrack](https://github.com/wuyou3474/AVTrack) (ICML 2024, *Learning Adaptive and View-Invariant Vision Transformer for Real-Time UAV Tracking*). Este fork analisa o papel do **Activation Module (AM)** por troca de módulos, usando os pesos oficiais, **sem retreinar**, na base **UAV123@10fps**.
+
+O README original do repositório continua abaixo, a partir da seção "Repositório original".
+
+## O que foi modificado em relação ao original
+
+| Arquivo | Modificação |
+|---|---|
+| `lib/config/avtrack/config.py` | 3 parâmetros novos do gate: `GATE_MODO` (`aprendido`, `desligado`, `fixo`), `GATE_BETA` (limiar, original 0,5) e `GATE_BLOCOS_FIXOS` |
+| `lib/models/avtrack/avtrack.py` | passa os parâmetros do gate da configuração para o backbone |
+| `lib/models/avtrack/vision_transformer.py` | `forward_features`: no teste, a decisão do gate depende do modo escolhido; registra em `blocos_rodados` quais blocos rodaram em cada frame. O treino não foi alterado |
+| `lib/models/avtrack/eva.py` | mesma lógica do gate para o backbone EVA |
+| `lib/test/tracker/avtrack.py` | `weights_only=False` ao carregar o checkpoint (necessário no PyTorch ≥ 2.6) |
+| `trabalho/` | **novos** scripts e notebook (abaixo) |
+
+As alterações no código dos autores estão marcadas com o comentário `MODIFICADO`.
+
+### Pasta `trabalho/`
+
+| Arquivo | Função |
+|---|---|
+| `avaliar.py` | roda uma variante na UAV123@10fps e salva `resultados/<nome>.json` (precisão, sucesso, caixas e blocos ativos por frame) |
+| `metricas.py` | precisão (erro de centro ≤ 20 px) e sucesso (AUC do IoU, 21 limiares); implementação própria, média por vídeo |
+| `escolher_blocos.py` | escolhe os blocos do corte fixo (E3) a partir do baseline |
+| `medir_fps.py` | mede FPS (5 vídeos × 150 frames, 10 de aquecimento, 3 rodadas, com sincronização da GPU) e parâmetros |
+| `graficos.py` | gera a tabela e o gráfico precisão × FPS |
+| `AVTrack_trabalho_final.ipynb` | notebook do Colab que executa tudo |
+
+## Como executar
+
+**Opção recomendada: notebook no Google Colab (GPU).** Abra `trabalho/AVTrack_trabalho_final.ipynb` e execute as células em ordem. Ele instala as dependências, baixa os pesos oficiais e a base de dados e roda todos os experimentos, gravando os resultados no Google Drive (pasta `AVTrack_resultados`).
+
+**Execução manual** (a partir da raiz do repositório, com GPU):
+
+```bash
+pip install timm==0.9.10 easydict lmdb visdom jpeg4py gdown
+
+# pesos oficiais (DeiT; ViT e EVA estão nos IDs do notebook)
+mkdir -p output/checkpoints/train/avtrack/deit_tiny_patch16_224
+gdown 1hd50FNJANKH6zGNMWrk-f8rVUci6EB2F -O output/checkpoints/train/avtrack/deit_tiny_patch16_224/AVTrack_ep0300.pth.tar
+
+# base UAV123@10fps (~4,7 GB): baixe o link oficial da KAUST (ver notebook)
+# e deixe em data/uav123_10fps_path
+python tracking/create_default_local_file.py --workspace_dir . --data_dir ./data --save_dir ./output
+
+# experimentos
+python trabalho/avaliar.py --nome baseline
+python trabalho/avaliar.py --nome e1_gate_desligado --modo desligado
+python trabalho/avaliar.py --nome e2_beta_0.6 --beta 0.6
+python trabalho/escolher_blocos.py resultados/baseline.json      # última linha = lista de blocos
+python trabalho/avaliar.py --nome e3_fixo --modo fixo --blocos 0,1,2,5,6,7,8,9,10
+python trabalho/avaliar.py --nome e4_vit --config vit_tiny_patch16_224
+
+# custo (FPS e parâmetros) e tabela
+python trabalho/medir_fps.py --nome baseline
+python trabalho/graficos.py
+```
+
+O EVA exige também o peso do ImageNet em `~/.cache/torch/hub/checkpoints` (comando no notebook).
+
+## Experimentos
+
+- **E1:** AM desligado (os 12 blocos rodam).
+- **E2:** limiar β do gate (0,55; 0,6; 0,7; original 0,5).
+- **E3:** gate aprendido substituído por corte fixo dos k blocos mais usados.
+- **E4:** backbone DeiT × ViT × EVA.
+
+## Resultados (UAV123@10fps, Tesla T4)
+
+| Variante | Prec. | Suc. | Blocos/frame | FPS* |
+|---|---|---|---|---|
+| Baseline (DeiT) | 84,6 | 68,0 | 9,03 | 92,8 |
+| E1 gate desligado | 84,7 | 67,8 | 12,00 | 86,2 |
+| E3 corte fixo | 85,3 | 68,6 | 9,00 | 98,5 |
+| E2 β=0,55 | 68,2 | 53,4 | 6,47 | 114,5 |
+| E2 β=0,6 | 65,5 | 51,8 | 6,24 | 64,1 |
+| E2 β=0,7 | 60,5 | 47,8 | 5,90 | 56,7 |
+| E4 ViT | 82,8 | 66,5 | 9,00 | 84,4 |
+| E4 EVA | 81,3 | 65,4 | 8,94 | 85,4 |
+
+\*Os FPS de E2 não são confiáveis (variantes com menos blocos aparecem mais lentas que o modelo completo); o tempo inclui o pré-processamento em CPU.
+
+## Limitações
+
+- Nenhuma troca envolve retreinamento: são ablações na inferência sobre os pesos oficiais. A perda de informação mútua (VIR) só atua no treino e não foi ablada.
+- Métricas implementadas por nós (`metricas.py`); o baseline fica acima do artigo (83,2 / 65,8) e a causa não foi verificada.
+- Os blocos do E3 foram escolhidos a partir da própria base de teste.
+- As diferenças entre baseline, E1 e E3 estão dentro do erro-padrão por vídeo.
+
+---
+
+# Repositório original
+
 # AVTrack & AVTrack-MD
 The official implementation for the **ICML 2024** paper [ [**Learning Adaptive and View-Invariant Vision Transformer for Real-Time UAV Tracking**](https://openreview.net/pdf?id=eaNLvrP8n1)] and its **extendsion paper (TCSVT 2025)** [ [**Learning an Adaptive and View-Invariant Vision Transformer for Real-Time UAV Tracking**](https://arxiv.org/pdf/2412.20002)]
 
@@ -19,7 +114,7 @@ conda activate AVTrack
 
 Install the required packages:
 ```
-pip install -r requirement.txt
+pip install -r requirements.txt
 ```
 
 ## Data Preparation
@@ -148,4 +243,3 @@ If our work is useful for your research, please consider citing:
   year={2025}
 }
 ```
-
