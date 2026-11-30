@@ -20,7 +20,7 @@ class AVTrack(BaseTracker):
     def __init__(self, params, dataset_name):
         super(AVTrack, self).__init__(params)
         network = build_avtrack(params.cfg, training=False)
-        network.load_state_dict(torch.load(self.params.checkpoint, map_location='cpu', weights_only=False)['net'], strict=True)  # MODIFICADO: weights_only=False (PyTorch >= 2.6 não abre o checkpoint sem isso)
+        network.load_state_dict(torch.load(self.params.checkpoint, map_location='cpu', weights_only=False)['net'], strict=True)  # MODIFICADO: necessário no PyTorch >= 2.6
         self.cfg = params.cfg
         self.network = network.cuda()
         self.network.eval()

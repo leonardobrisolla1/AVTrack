@@ -1,11 +1,4 @@
-# Mede FPS e número de parâmetros de uma variante (na GPU)
-#
-# As imagens são lidas antes de medir (a leitura do disco não entra no tempo),
-# os primeiros frames são aquecimento e a medição é repetida 3 vezes.
-#
-# Exemplos:
-#   python trabalho/medir_fps.py --nome baseline
-#   python trabalho/medir_fps.py --nome e1_gate_desligado --modo desligado
+# Mede FPS (GPU) e número de parâmetros de uma variante
 
 import argparse
 import json
@@ -23,9 +16,9 @@ sys.path.insert(0, os.path.join(PASTA_REPO, 'trabalho'))
 from lib.test.evaluation import get_dataset
 from avaliar import BASE, criar_tracker, ler_imagem
 
-NUM_VIDEOS = 5      # mede nos 5 primeiros vídeos da base (os mesmos para todas as variantes)
-NUM_FRAMES = 150    # frames por vídeo
-AQUECIMENTO = 10    # frames iniciais que não contam
+NUM_VIDEOS = 5
+NUM_FRAMES = 150
+AQUECIMENTO = 10
 RODADAS = 3
 
 parser = argparse.ArgumentParser()
@@ -39,8 +32,7 @@ args = parser.parse_args()
 blocos = [int(b) for b in args.blocos.split(',')] if args.blocos else []
 tracker = criar_tracker(args.config, args.modo, args.beta, blocos)
 
-# parâmetros usados na inferência: backbone + cabeça
-# (a rede da perda de informação mútua só é usada no treino)
+# parâmetros usados na inferência (backbone + cabeça)
 rede = tracker.network
 parametros = sum(p.numel() for p in rede.backbone.parameters()) + sum(p.numel() for p in rede.box_head.parameters())
 
@@ -55,7 +47,7 @@ for rodada in range(RODADAS):
     for imagens, caixa_inicial in videos:
         tracker.initialize(imagens[0], {'init_bbox': caixa_inicial})
         for i in range(1, len(imagens)):
-            torch.cuda.synchronize()   # espera a GPU terminar para o tempo ser o real
+            torch.cuda.synchronize()
             inicio = time.time()
             tracker.track(imagens[i])
             torch.cuda.synchronize()

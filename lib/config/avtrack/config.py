@@ -29,12 +29,9 @@ cfg.MODEL.BACKBONE.CLS_TOKEN_USE_MODE = 'ignore'
 cfg.MODEL.BACKBONE.CE_KEEP_RATIO = []
 cfg.MODEL.BACKBONE.CE_TEMPLATE_RANGE = 'ALL'  # choose between ALL, CTR_POINT, CTR_REC, GT_BOX
 
-# MODIFICADO: parâmetros novos do Activation Module (gate), usados nos experimentos E1, E2 e E3
-# GATE_MODO: 'aprendido' (original), 'desligado' (todos os blocos rodam) ou 'fixo' (sempre os mesmos blocos)
+# MODIFICADO: parâmetros do gate (modo 'aprendido', 'desligado' ou 'fixo'; limiar beta; blocos do modo fixo)
 cfg.MODEL.BACKBONE.GATE_MODO = 'aprendido'
-# GATE_BETA: limiar do gate; o bloco roda se a probabilidade p > beta (no código original é 0.5)
 cfg.MODEL.BACKBONE.GATE_BETA = 0.5
-# GATE_BLOCOS_FIXOS: lista de blocos que rodam no modo 'fixo' (ex.: [0, 1, 2, 5, 7])
 cfg.MODEL.BACKBONE.GATE_BLOCOS_FIXOS = []
 
 # MODEL.HEAD
