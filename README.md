@@ -71,14 +71,14 @@ O EVA exige também o peso do ImageNet em `~/.cache/torch/hub/checkpoints` (coma
 
 | Variante | Prec. | Suc. | Blocos/frame | FPS* |
 |---|---|---|---|---|
-| Baseline (DeiT) | 84,6 | 68,0 | 9,03 | 92,8 |
-| E1 gate desligado | 84,7 | 67,8 | 12,00 | 86,2 |
-| E3 corte fixo | 85,3 | 68,6 | 9,00 | 98,5 |
-| E2 β=0,55 | 68,2 | 53,4 | 6,47 | 114,5 |
-| E2 β=0,6 | 65,5 | 51,8 | 6,24 | 64,1 |
-| E2 β=0,7 | 60,5 | 47,8 | 5,90 | 56,7 |
-| E4 ViT | 82,8 | 66,5 | 9,00 | 84,4 |
-| E4 EVA | 81,3 | 65,4 | 8,94 | 85,4 |
+| Baseline (DeiT) | 84,6 | 68,0 | 9,03 | 88,8 |
+| E1 gate desligado | 84,7 | 67,8 | 12,00 | 80,2 |
+| E3 corte fixo | 85,3 | 68,6 | 9,00 | 92,6 |
+| E2 β=0,55 | 68,2 | 53,4 | 6,47 | 115,1 |
+| E2 β=0,6 | 65,5 | 51,8 | 6,24 | 63,2 |
+| E2 β=0,7 | 60,5 | 47,8 | 5,90 | 57,2 |
+| E4 ViT | 82,8 | 66,5 | 9,00 | 84,9 |
+| E4 EVA | 81,3 | 65,4 | 8,94 | 84,9 |
 
 \*Os FPS de E2 não são confiáveis (variantes com menos blocos aparecem mais lentas que o modelo completo); o tempo inclui o pré-processamento em CPU.
 
